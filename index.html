@@ -43,9 +43,9 @@ button{cursor:pointer}footer{text-align:center;color:#64736a;font-size:10px;marg
 
 <section id="home" class="page active">
   <div class="hero"><div class="eyebrow">Analyse • Football • Passion</div><h1>Les matchs du jour,<br>mieux compris.</h1><p>Découvre des analyses et des tendances statistiques pour suivre le football.</p><span class="pill">Explorer les matchs →</span></div>
-  <div class="section-head"><h2>Matchs à découvrir</h2><span class="small muted">Exemples fictifs</span></div>
-  <div id="homeMatches"></div>
-  <div class="notice">Les pronostics affichés sont des exemples pédagogiques, pas des garanties de résultat.</div>
+  <div class="section-head"><h2>Matchs du jour</h2><span class="small muted">Actualisés toutes les 15 min</span></div>
+  <div id="homeMatches" aria-live="polite"><p class="muted">Chargement des matchs…</p></div>
+  <div class="notice">Matchs fournis par API-Football. Les pronostics de l’onglet Pronostics restent des exemples fictifs.</div>
 </section>
 
 <section id="predictions" class="page">
@@ -79,7 +79,7 @@ button{cursor:pointer}footer{text-align:center;color:#64736a;font-size:10px;marg
   <div class="card">⭐ Équipes favorites <span style="float:right" class="muted">À configurer</span></div>
   <div class="card">ℹ️ À propos de Footy Predict<p class="small muted">Une application d'information et d'analyse sportive.</p></div>
 </section>
-<footer>FOOTY PREDICT • Prototype interactif • Données fictives</footer>
+<footer>FOOTY PREDICT • Prototype interactif • Accueil en données réelles, autres onglets en démo</footer>
 </div>
 <nav>
 <button class="active" data-page="home"><b>⌂</b>Accueil</button>
@@ -95,7 +95,30 @@ const matches=[
  {league:"Ligue de démonstration",time:"21:00",a:"Arsenal",ae:"🔴",b:"Inter Milan",be:"⚫",tip:"Match à surveiller",note:"Les absences et la forme peuvent peser."}
 ];
 function matchCard(m){return `<article class="match"><div class="matchtop"><span>${m.league}</span><span>${m.time}</span></div><div class="teams"><div><div class="crest">${m.ae}</div><div class="team">${m.a}</div></div><div class="vs">VS</div><div><div class="crest">${m.be}</div><div class="team">${m.b}</div></div></div><div class="pred"><span>Analyse : <strong>${m.tip}</strong></span><span class="confidence">À étudier</span></div></article>`}
-document.getElementById('homeMatches').innerHTML=matches.slice(0,2).map(matchCard).join('');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LIVE=['1H','HT','2H','ET','BT','P','LIVE'];
+const order=f=>LIVE.includes(f.fixture.status.short)?0:f.fixture.status.short==='NS'?1:2;
+function realCard(f){
+  const st=f.fixture.status.short,t=f.teams,g=f.goals;
+  const hour=new Date(f.fixture.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Abidjan'});
+  const state=LIVE.includes(st)?'En direct':({NS:hour,FT:'Terminé',AET:'Terminé',PEN:'Terminé (t.a.b.)',PST:'Reporté',CANC:'Annulé'}[st]||hour);
+  const team=x=>`<div><img src="${esc(x.logo)}" alt="" width="38" height="38" loading="lazy" style="object-fit:contain"><div class="team">${esc(x.name)}</div></div>`;
+  const score=g.home===null?'VS':`${g.home} - ${g.away}`;
+  return `<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${state}</span></div><div class="teams">${team(t.home)}<div class="vs">${score}</div>${team(t.away)}</div></article>`;
+}
+async function loadMatches(){
+  const box=document.getElementById('homeMatches');
+  try{
+    const res=await fetch('https://footy-predict-api.tresorzaza3.workers.dev/matches');
+    const data=await res.json();
+    if(!res.ok||Object.keys(data.errors||{}).length)throw new Error();
+    const list=data.response.sort((a,b)=>order(a)-order(b)||a.fixture.timestamp-b.fixture.timestamp);
+    box.innerHTML=list.length?list.map(realCard).join(''):'<p class="muted">Aucun match aujourd’hui.</p>';
+  }catch(e){
+    box.innerHTML='<p class="muted">Matchs indisponibles. Réessayez dans quelques minutes.</p>';
+  }
+}
+loadMatches();
 function renderPred(filter='all'){document.getElementById('predictionList').innerHTML=matches.map(m=>`<article class="match"><div class="matchtop"><span>${m.league}</span><span>${m.time}</span></div><b>${m.a} vs ${m.b}</b><p style="color:var(--green);font-weight:800;margin:9px 0 4px">${m.tip}</p><p class="small muted">${m.note}</p></article>`).join('')}
 renderPred();
 document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(btn.dataset.page).classList.add('active');window.scrollTo(0,0)}));
