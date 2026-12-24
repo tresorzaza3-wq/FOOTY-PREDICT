@@ -1,6 +1,9 @@
 export default {
   async fetch(request, env) {
-    const headers = { "Access-Control-Allow-Origin": "*" };
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store"
+    };
     const url = new URL(request.url);
 
     if (url.pathname !== "/matches") {
@@ -12,7 +15,12 @@ export default {
     const res = await fetch(api, {
       headers: { "x-apisports-key": env.API_FOOTBALL_KEY }
     });
+    const data = await res.json();
 
-    return Response.json(await res.json(), { status: res.status, headers });
+    if (res.ok && Object.keys(data.errors || {}).length === 0) {
+      headers["Cache-Control"] = "public, max-age=900";
+    }
+
+    return Response.json(data, { status: res.status, headers });
   }
 };
