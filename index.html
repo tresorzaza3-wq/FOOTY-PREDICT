@@ -104,8 +104,22 @@ function realCard(f){
   const state=LIVE.includes(st)?'En direct':({NS:hour,FT:'Terminé',AET:'Terminé',PEN:'Terminé (t.a.b.)',PST:'Reporté',CANC:'Annulé'}[st]||hour);
   const team=x=>`<div><img src="${esc(x.logo)}" alt="" width="38" height="38" loading="lazy" style="object-fit:contain"><div class="team">${esc(x.name)}</div></div>`;
   const score=g.home===null?'VS':`${g.home} - ${g.away}`;
-  return `<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${state}</span></div><div class="teams">${team(t.home)}<div class="vs">${score}</div>${team(t.away)}</div></article>`;
+  return `<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${state}</span></div><div class="teams">${team(t.home)}<div class="vs">${score}</div>${team(t.away)}</div></div>${st==='NS'?`<div style="text-align:center;margin-top:12px"><button type="button" data-fx="${Number(f.fixture.id)}" style="padding:10px 18px;border-radius:20px;border:1px solid #22e06b;background:transparent;color:#22e06b;font-weight:700">Voir la tendance</button></div>`:''}</article>`;
 }
+async function showTrend(btn){
+  const out=btn.parentNode;
+  btn.disabled=true;btn.textContent='Chargement…';
+  try{
+    const res=await fetch('https://footy-predict-api.tresorzaza3.workers.dev/prediction?fixture='+btn.dataset.fx);
+    const data=await res.json();
+    if(!res.ok||Object.keys(data.errors||{}).length)throw new Error();
+    const p=data.response[0]?.predictions?.percent;
+    out.innerHTML=p?`<p>Domicile ${esc(p.home)} · Nul ${esc(p.draw)} · Extérieur ${esc(p.away)}</p><p class="small muted">Estimation d’API-Football, sans garantie.</p>`:'<p class="muted">Pas de tendance pour ce match.</p>';
+  }catch(e){
+    btn.disabled=false;btn.textContent='Indisponible, réessayer plus tard';
+  }
+}
+document.getElementById('homeMatches').addEventListener('click',e=>{const b=e.target.closest('button[data-fx]');if(b)showTrend(b);});
 async function loadMatches(){
   const box=document.getElementById('homeMatches');
   try{
