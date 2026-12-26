@@ -39,13 +39,13 @@ button{cursor:pointer}footer{text-align:center;color:#64736a;font-size:10px;marg
 </head>
 <body>
 <div class="app">
-<header><div class="brand">Footy<span> Predict</span></div><div class="tag">BÊTA • DÉMO</div></header>
+<header><div class="brand">Footy<span> Predict</span></div><div class="tag">BÊTA</div></header>
 
 <section id="home" class="page active">
-  <div class="hero"><div class="eyebrow">Analyse • Football • Passion</div><h1>Les matchs du jour,<br>mieux compris.</h1><p>Découvre des analyses et des tendances statistiques pour suivre le football.</p><span class="pill">Explorer les matchs →</span></div>
+  <div class="hero"><div class="eyebrow">Analyse • Football • Passion</div><h1>Les matchs du jour,<br>mieux compris.</h1><p>Découvre des analyses et des tendances statistiques pour suivre le football.</p><a class="pill" href="#search" style="text-decoration:none">Explorer les matchs →</a></div>
   <div class="section-head"><h2>Matchs du jour</h2><span class="small muted">Actualisés toutes les 15 min</span></div>
   <input id="search" type="search" placeholder="Équipe, pays ou championnat" aria-label="Rechercher un match" style="width:100%;box-sizing:border-box;padding:12px 16px;margin-bottom:14px;border-radius:14px;border:1px solid #2a3a30;background:#111a14;color:#fff;font-size:16px"><div id="homeMatches" aria-live="polite"><p class="muted">Chargement des matchs…</p></div>
-  <div class="notice">Matchs fournis par API-Football. Les pronostics de l’onglet Pronostics restent des exemples fictifs.</div>
+  <div class="notice">Matchs fournis par API-Football. Les tendances sont des estimations, sans garantie.</div>
 </section>
 
 <section id="predictions" class="page">
@@ -79,9 +79,9 @@ button{cursor:pointer}footer{text-align:center;color:#64736a;font-size:10px;marg
   <div class="card">⭐ Équipes favorites <span style="float:right" class="muted">À configurer</span></div>
   <div class="card">ℹ️ À propos de Footy Predict<p class="small muted">Une application d'information et d'analyse sportive.</p></div>
 </section>
-<footer>FOOTY PREDICT • Prototype interactif • Accueil en données réelles, autres onglets en démo</footer>
+<footer>FOOTY PREDICT • Version bêta • Données API-Football</footer>
 </div>
-<nav>
+<nav hidden style="display:none">
 <button class="active" data-page="home"><b>⌂</b>Accueil</button>
 <button data-page="predictions"><b>◎</b>Pronostics</button>
 <button data-page="stats"><b>▥</b>Stats</button>
@@ -97,6 +97,8 @@ const matches=[
 function matchCard(m){return `<article class="match"><div class="matchtop"><span>${m.league}</span><span>${m.time}</span></div><div class="teams"><div><div class="crest">${m.ae}</div><div class="team">${m.a}</div></div><div class="vs">VS</div><div><div class="crest">${m.be}</div><div class="team">${m.b}</div></div></div><div class="pred"><span>Analyse : <strong>${m.tip}</strong></span><span class="confidence">À étudier</span></div></article>`}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const LIVE=['1H','HT','2H','ET','BT','P','LIVE'];
+const MAJOR=[39,140,135,78,61,2,3,848,6,12];
+const major=f=>MAJOR.includes(f.league.id)||f.league.country==='Ivory-Coast'?0:1;
 const order=f=>LIVE.includes(f.fixture.status.short)?0:f.fixture.status.short==='NS'?1:2;
 function realCard(f){
   const st=f.fixture.status.short,t=f.teams,g=f.goals;
@@ -132,7 +134,7 @@ async function loadMatches(){
     const res=await fetch('https://footy-predict-api.tresorzaza3.workers.dev/matches');
     const data=await res.json();
     if(!res.ok||Object.keys(data.errors||{}).length)throw new Error();
-    const list=data.response.sort((a,b)=>order(a)-order(b)||a.fixture.timestamp-b.fixture.timestamp);
+    const list=data.response.sort((a,b)=>major(a)-major(b)||order(a)-order(b)||a.fixture.timestamp-b.fixture.timestamp);
     box.innerHTML=list.length?list.map(realCard).join(''):'<p class="muted">Aucun match aujourd’hui.</p>';
     filterMatches();
   }catch(e){
