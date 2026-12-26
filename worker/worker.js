@@ -6,6 +6,18 @@ export default {
     };
     const url = new URL(request.url);
 
+    const id = url.searchParams.get("fixture") || "";
+    if (url.pathname === "/prediction" && /^\d{1,10}$/.test(id)) {
+      const r = await fetch(`https://v3.football.api-sports.io/predictions?fixture=${id}`, {
+        headers: { "x-apisports-key": env.API_FOOTBALL_KEY }
+      });
+      const d = await r.json();
+      if (r.ok && Object.keys(d.errors || {}).length === 0) {
+        headers["Cache-Control"] = "public, max-age=21600";
+      }
+      return Response.json(d, { status: r.status, headers });
+    }
+
     if (url.pathname !== "/matches") {
       return Response.json({ status: "API Footy Predict en ligne" }, { headers });
     }
