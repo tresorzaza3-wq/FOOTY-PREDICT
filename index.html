@@ -98,7 +98,7 @@ function matchCard(m){return `<article class="match"><div class="matchtop"><span
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const LIVE=['1H','HT','2H','ET','BT','P','LIVE'];
 const MAJOR=[39,140,135,78,61,2,3,848,6,12];
-const major=f=>MAJOR.includes(f.league.id)||f.league.country==='Ivory-Coast'?0:1;
+const major=f=>MAJOR.includes(f.league.id)?0:1;
 const order=f=>LIVE.includes(f.fixture.status.short)?0:f.fixture.status.short==='NS'?1:2;
 function realCard(f){
   const st=f.fixture.status.short,t=f.teams,g=f.goals;
@@ -126,8 +126,18 @@ const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function filterMatches(){
   const q=norm(document.getElementById('search').value.trim());
   document.querySelectorAll('#homeMatches article').forEach(a=>{a.style.display=norm(a.textContent).includes(q)?'':'none';});
+  document.querySelectorAll('#homeMatches details').forEach(d=>{const hit=[...d.querySelectorAll('article')].some(a=>a.style.display!=='none');d.style.display=hit?'':'none';d.open=!!q&&hit;});
+  document.querySelectorAll('#homeMatches h3').forEach(h=>h.style.display=q?'none':'');
 }
 document.getElementById('search').addEventListener('input',filterMatches);
+function grouped(list){
+  const big=list.filter(f=>!major(f)),groups=new Map();
+  list.filter(f=>major(f)).forEach(f=>{const k=f.league.country+' – '+f.league.name;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f);});
+  const ivory=k=>k.startsWith('Ivory-Coast')?0:1;
+  const rest=[...groups].sort((a,b)=>ivory(a[0])-ivory(b[0])||a[0].localeCompare(b[0]));
+  const top=big.length?'<h3>Grands matchs</h3>'+big.map(realCard).join(''):'';
+  return top+'<h3>Autres championnats</h3>'+rest.map(([k,v])=>`<details style="margin-bottom:10px;border:1px solid #2a3a30;border-radius:14px;padding:12px"><summary style="font-weight:700;cursor:pointer">${esc(k.replace('Ivory-Coast','Côte d’Ivoire'))} (${v.length})</summary><div style="margin-top:12px">${v.map(realCard).join('')}</div></details>`).join('');
+}
 async function loadMatches(){
   const box=document.getElementById('homeMatches');
   try{
@@ -135,7 +145,7 @@ async function loadMatches(){
     const data=await res.json();
     if(!res.ok||Object.keys(data.errors||{}).length)throw new Error();
     const list=data.response.sort((a,b)=>major(a)-major(b)||order(a)-order(b)||a.fixture.timestamp-b.fixture.timestamp);
-    box.innerHTML=list.length?list.map(realCard).join(''):'<p class="muted">Aucun match aujourd’hui.</p>';
+    box.innerHTML=list.length?grouped(list):'<p class="muted">Aucun match aujourd’hui.</p>';
     filterMatches();
   }catch(e){
     box.innerHTML='<p class="muted">Matchs indisponibles. Réessayez dans quelques minutes.</p>';
