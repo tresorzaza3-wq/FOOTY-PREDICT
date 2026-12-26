@@ -44,7 +44,7 @@ button{cursor:pointer}footer{text-align:center;color:#64736a;font-size:10px;marg
 <section id="home" class="page active">
   <div class="hero"><div class="eyebrow">Analyse • Football • Passion</div><h1>Les matchs du jour,<br>mieux compris.</h1><p>Découvre des analyses et des tendances statistiques pour suivre le football.</p><span class="pill">Explorer les matchs →</span></div>
   <div class="section-head"><h2>Matchs du jour</h2><span class="small muted">Actualisés toutes les 15 min</span></div>
-  <div id="homeMatches" aria-live="polite"><p class="muted">Chargement des matchs…</p></div>
+  <input id="search" type="search" placeholder="Équipe, pays ou championnat" aria-label="Rechercher un match" style="width:100%;box-sizing:border-box;padding:12px 16px;margin-bottom:14px;border-radius:14px;border:1px solid #2a3a30;background:#111a14;color:#fff;font-size:16px"><div id="homeMatches" aria-live="polite"><p class="muted">Chargement des matchs…</p></div>
   <div class="notice">Matchs fournis par API-Football. Les pronostics de l’onglet Pronostics restent des exemples fictifs.</div>
 </section>
 
@@ -104,7 +104,7 @@ function realCard(f){
   const state=LIVE.includes(st)?'En direct':({NS:hour,FT:'Terminé',AET:'Terminé',PEN:'Terminé (t.a.b.)',PST:'Reporté',CANC:'Annulé'}[st]||hour);
   const team=x=>`<div><img src="${esc(x.logo)}" alt="" width="38" height="38" loading="lazy" style="object-fit:contain"><div class="team">${esc(x.name)}</div></div>`;
   const score=g.home===null?'VS':`${g.home} - ${g.away}`;
-  return `<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${state}</span></div><div class="teams">${team(t.home)}<div class="vs">${score}</div>${team(t.away)}</div></div>${st==='NS'?`<div style="text-align:center;margin-top:12px"><button type="button" data-fx="${Number(f.fixture.id)}" style="padding:10px 18px;border-radius:20px;border:1px solid #22e06b;background:transparent;color:#22e06b;font-weight:700">Voir la tendance</button></div>`:''}</article>`;
+  return `<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${state}</span></div><div class="teams">${team(t.home)}<div class="vs">${score}</div>${team(t.away)}</div></div>${st==='NS'&&f.fixture.timestamp*1000>Date.now()?`<div style="text-align:center;margin-top:12px"><button type="button" data-fx="${Number(f.fixture.id)}" style="padding:10px 18px;border-radius:20px;border:1px solid #22e06b;background:transparent;color:#22e06b;font-weight:700">Voir la tendance</button></div>`:''}</article>`;
 }
 async function showTrend(btn){
   const out=btn.parentNode;
@@ -120,6 +120,12 @@ async function showTrend(btn){
   }
 }
 document.getElementById('homeMatches').addEventListener('click',e=>{const b=e.target.closest('button[data-fx]');if(b)showTrend(b);});
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function filterMatches(){
+  const q=norm(document.getElementById('search').value.trim());
+  document.querySelectorAll('#homeMatches article').forEach(a=>{a.style.display=norm(a.textContent).includes(q)?'':'none';});
+}
+document.getElementById('search').addEventListener('input',filterMatches);
 async function loadMatches(){
   const box=document.getElementById('homeMatches');
   try{
@@ -128,6 +134,7 @@ async function loadMatches(){
     if(!res.ok||Object.keys(data.errors||{}).length)throw new Error();
     const list=data.response.sort((a,b)=>order(a)-order(b)||a.fixture.timestamp-b.fixture.timestamp);
     box.innerHTML=list.length?list.map(realCard).join(''):'<p class="muted">Aucun match aujourd’hui.</p>';
+    filterMatches();
   }catch(e){
     box.innerHTML='<p class="muted">Matchs indisponibles. Réessayez dans quelques minutes.</p>';
   }
