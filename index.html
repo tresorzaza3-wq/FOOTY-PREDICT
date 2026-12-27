@@ -144,6 +144,10 @@ function verdict(f,p){
   const max=Math.max(...o.map(x=>x[1]));
   return o.filter(x=>x[1]===max).map(x=>x[0]).join(' ou ');
 }
+function compare(f,c){
+  const rows=[['Forme','form'],['Attaque','att'],['Défense','def'],['Global','total']].filter(r=>c?.[r[1]]?.home&&c[r[1]].away);
+  return rows.length?`<p class="small muted"><strong>Comparaison : ${esc(f.teams.home.name)} / ${esc(f.teams.away.name)}</strong><br>${rows.map(r=>`${r[0]} : ${esc(c[r[1]].home)} / ${esc(c[r[1]].away)}`).join('<br>')}<br>Ce ne sont pas des chances de victoire.</p>`:'';
+}
 async function loadTips(){
   if(tipsBusy||tipsDone||!UPCOMING)return;
   tipsBusy=true;
@@ -159,7 +163,7 @@ async function loadTips(){
       const p=data.response[0]?.predictions?.percent;
       if(!p)continue;
       const hour=new Date(f.fixture.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Abidjan'});
-      cards+=`<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${hour}</span></div><h3>${esc(f.teams.home.name)} - ${esc(f.teams.away.name)}</h3><p><strong>${esc(verdict(f,p))}</strong></p><p class="muted">Domicile ${esc(p.home)} · Nul ${esc(p.draw)} · Extérieur ${esc(p.away)}</p></article>`;
+      cards+=`<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${hour}</span></div><h3>${esc(f.teams.home.name)} - ${esc(f.teams.away.name)}</h3><p><strong>${esc(verdict(f,p))}</strong></p><p class="muted">Domicile ${esc(p.home)} · Nul ${esc(p.draw)} · Extérieur ${esc(p.away)}</p>${compare(f,data.response[0].comparison)}</article>`;
       box.innerHTML=cards;
     }catch(e){failed=true;break;}
   }
