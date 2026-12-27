@@ -80,7 +80,7 @@ button{cursor:pointer}footer{text-align:center;color:#64736a;font-size:10px;marg
   <div class="card">ℹ️ À propos de Footy Predict<p class="small muted">Une application d'information et d'analyse sportive.</p></div>
 </section>
 <section id="live" class="page"><div class="section-head"><h2>En direct</h2></div><div id="liveMatches"><p class="muted">Chargement…</p></div></section>
-<section id="tips" class="page"><div class="section-head"><h2>Mes pronostics</h2><span class="small muted">Avis personnel, sans garantie</span></div><div id="myTips"></div></section>
+<section id="tips" class="page"><div class="section-head"><h2>Pronostics</h2><span class="small muted">Automatiques, sans garantie</span></div><div id="myTips"><p class="muted">Chargement…</p></div></section>
 <footer>FOOTY PREDICT • Version bêta • Données API-Football<br><a href="apropos.html" style="color:#22e06b">À propos</a> • <a href="confidentialite.html" style="color:#22e06b">Confidentialité</a></footer>
 </div>
 <nav style="grid-template-columns:repeat(3,1fr)">
@@ -138,9 +138,38 @@ function grouped(list){
   const top=big.length?'<h3>Grands matchs</h3>'+big.map(realCard).join(''):'';
   return top+'<h3>Autres championnats</h3>'+rest.map(([k,v])=>`<details style="margin-bottom:10px;border:1px solid #2a3a30;border-radius:14px;padding:12px"><summary style="font-weight:700;cursor:pointer">${esc(k.replace('Ivory-Coast','Côte d’Ivoire'))} (${v.length})</summary><div style="margin-top:12px">${v.map(realCard).join('')}</div></details>`).join('');
 }
-// Ajouter ici les pronostics : {match:'A - B',date:'',pick:'',why:''}
-const MY_TIPS=[];
-document.getElementById('myTips').innerHTML=MY_TIPS.length?MY_TIPS.map(p=>`<article class="match"><div class="matchtop"><span>${esc(p.date)}</span></div><h3>${esc(p.match)}</h3><p><strong>${esc(p.pick)}</strong></p><p class="muted">${esc(p.why)}</p></article>`).join(''):'<p class="muted">Pronostics bientôt disponibles.</p>';
+let UPCOMING=null,tipsBusy=false,tipsDone=false;
+function verdict(f,p){
+  const o=[['Victoire '+f.teams.home.name,parseInt(p.home)],['Match nul',parseInt(p.draw)],['Victoire '+f.teams.away.name,parseInt(p.away)]];
+  const max=Math.max(...o.map(x=>x[1]));
+  return o.filter(x=>x[1]===max).map(x=>x[0]).join(' ou ');
+}
+async function loadTips(){
+  if(tipsBusy||tipsDone||!UPCOMING)return;
+  tipsBusy=true;
+  const box=document.getElementById('myTips');
+  const next=UPCOMING.filter(f=>f.fixture.status.short==='NS'&&f.fixture.timestamp*1000>Date.now()).slice(0,5);
+  box.innerHTML=next.length?'<p class="muted">Chargement des pronostics…</p>':'<p class="muted">Aucun match à venir aujourd’hui.</p>';
+  let cards='',failed=false;
+  for(const f of next){
+    try{
+      const res=await fetch('https://footy-predict-api.tresorzaza3.workers.dev/prediction?fixture='+Number(f.fixture.id));
+      const data=await res.json();
+      if(!res.ok||Object.keys(data.errors||{}).length)throw new Error();
+      const p=data.response[0]?.predictions?.percent;
+      if(!p)continue;
+      const hour=new Date(f.fixture.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Abidjan'});
+      cards+=`<article class="match"><div class="matchtop"><span>${esc(f.league.country)}, ${esc(f.league.name)}</span><span>${hour}</span></div><h3>${esc(f.teams.home.name)} - ${esc(f.teams.away.name)}</h3><p><strong>${esc(verdict(f,p))}</strong></p><p class="muted">Domicile ${esc(p.home)} · Nul ${esc(p.draw)} · Extérieur ${esc(p.away)}</p></article>`;
+      box.innerHTML=cards;
+    }catch(e){failed=true;break;}
+  }
+  if(next.length){
+    if(failed)box.innerHTML=cards+'<p class="muted">Autres pronostics indisponibles pour le moment. Réessayez plus tard.</p>';
+    else box.innerHTML=cards||'<p class="muted">Pas de pronostic disponible pour ces matchs.</p>';
+  }
+  tipsDone=!failed;tipsBusy=false;
+}
+document.querySelector('nav button[data-page="tips"]').addEventListener('click',loadTips);
 async function loadMatches(){
   const box=document.getElementById('homeMatches');
   try{
@@ -152,8 +181,11 @@ async function loadMatches(){
     document.getElementById('liveMatches').innerHTML=live.length?live.map(realCard).join(''):'<p class="muted">Aucun match en direct pour le moment.</p>';
     box.innerHTML=others.length?grouped(others):'<p class="muted">Aucun autre match aujourd’hui.</p>';
     filterMatches();
+    UPCOMING=list;
+    if(document.getElementById('tips').classList.contains('active'))loadTips();
   }catch(e){
     document.getElementById('liveMatches').innerHTML='<p class="muted">Matchs indisponibles.</p>';
+    document.getElementById('myTips').innerHTML='<p class="muted">Pronostics indisponibles.</p>';
     box.innerHTML='<p class="muted">Matchs indisponibles. Réessayez dans quelques minutes.</p>';
   }
 }
